@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="km"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>វាស់ស្រែ</title>
+<meta name="theme-color" content="#1f3d2b"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="lib/leaflet.css"><link rel="stylesheet" href="app.css"></head><body>
+<div id="map"></div>
+<div id="top"><div id="read" hidden><b id="rA"></b><span id="rB"></span></div><button id="gps" hidden></button></div>
+<div id="tools"><button data-a="fold" id="fold"></button><div id="tset">
+<button data-a="zin">+</button><button data-a="zout">−</button><button data-a="layer" id="layer"></button></div>
+<button data-a="locate" id="loc"></button></div>
+<button id="new" data-a="new"></button>
+<div id="draw" hidden></div>
+<main id="page" hidden></main>
+<nav id="nav"></nav>
+<div id="shade" hidden></div><section id="sheet" hidden role="dialog"></section>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" hidden>
+<script src="lib/leaflet.js"></script><script src="geo.js"></script><script src="lang.js"></script><script src="app.js"></script>
+</body></html>
