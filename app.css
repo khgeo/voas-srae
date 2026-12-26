@@ -43,3 +43,5 @@ input:not([type=checkbox]),select{width:100%;height:42px;border:1px solid #b9c3b
 .act{margin-top:14px}#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top,0px));z-index:1100;background:#111d;color:#fff;border-radius:9px;padding:8px 14px;font-size:14px;max-width:92vw;width:max-content;display:flex;gap:12px;align-items:center}#toast button{color:var(--y);font-weight:600}
 .vx{border-radius:50%;background:#fff;border:3px solid var(--o)}.md{border-radius:50%;background:#fffc;border:2px solid #0006}.me{border-radius:50%;background:#2483ff;border:3px solid #fff;box-shadow:0 0 5px #0008}
 .lb{background:none!important;border:0!important;box-shadow:none!important;color:#fff;font:600 12px/1.35 KP,sans-serif;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 4px #000;white-space:nowrap}.lb:before{display:none}
+.gm{color:#fff;font:500 15px/1 Roboto,Arial,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000;margin:0 0 5px 10px!important;pointer-events:none}
+.leaflet-bottom{bottom:var(--lift,0px)}.leaflet-control-attribution{max-width:68vw}

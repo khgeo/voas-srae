@@ -25,4 +25,6 @@ const T = {
  gpsNo:['សូមបើក GPS និងអនុញ្ញាតទីតាំង','Turn on GPS and allow location'],gpsW:['កំពុងរក GPS…','Finding GPS…'],gpsPoor:['GPS ខ្សោយ សូមរង់ចាំបន្តិច','GPS is weak, wait a moment'],
  need3:['ត្រូវការយ៉ាងតិច ៣ ជ្រុង','At least 3 corners are needed'],draftB:['បានយកការវាស់ដែលមិនទាន់ចប់មកវិញ','Your unfinished measurement is back'],billT:['វិក្កយបត្រច្រូតស្រូវ','Rice harvest bill'],
  failS:['រក្សាទុកមិនបាន ទូរស័ព្ទអាចពេញ','Could not save. The phone may be full.'],m:['ម៉ែត្រ','m'],ha:['ហិកតា','ha'],are:['អារ','are'],m2:['ម៉ែត្រការ៉េ','m²'],rai:['រ៉ៃ','rai'],corners:['ជ្រុង','corners'],close:['បិទ','Close'],discard:['បោះបង់ការវាស់នេះ?','Discard this measurement?'],keep:['វាស់បន្ត','Keep measuring'],
+ bmap:['ផែនទីមូលដ្ឋាន','Base map'],sat:['ផ្កាយរណប','satellite'],gkey:['សោ Google Map Tiles API','Google Map Tiles API key'],gshare:['ផ្ញើទៅទូរស័ព្ទផ្សេង','Send to another phone'],copied:['បានចម្លងតំណភ្ជាប់','Link copied'],
+ gBad:['សោនេះមិនត្រឹមត្រូវ','That key does not look right'],gOff:['ផែនទី Google ត្រូវការអ៊ីនធឺណិត','Google map needs internet'],gTap:['ដៅជ្រុងលើរូបភាព Esri នេះ','Tap the corners on this Esri picture'],
 };

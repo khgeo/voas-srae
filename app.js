@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-const S = Object.assign({ lang: 0, unit: 'ha', cuN: 'កុង', cuM: 1000, rate: '', cur: 'KHR', cutter: 0, driver: '', dphone: '', layer: 0, fold: false, lastBk: 0, cloud: null, rev: 0, view: null }, ls.get('settings', {}));
+const S = Object.assign({ lang: 0, unit: 'ha', cuN: 'កុង', cuM: 1000, rate: '', cur: 'KHR', cutter: 0, driver: '', dphone: '', layer: 0, gkey: '', fold: false, lastBk: 0, cloud: null, rev: 0, view: null }, ls.get('settings', {}));
 const saveS = () => ls.set('settings', S);
 const t = k => T[k][S.lang];
 const I = { // icons
@@ -81,8 +81,38 @@ const Tiles = L.GridLayer.extend({
 });
 const layers = [new Tiles({ top: 19, maxZoom: 21, updateWhenZooming: false, keepBuffer: 3, attribution: 'Esri, Maxar, Earthstar Geographics', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?blankTile=false` }),
   new Tiles({ top: 19, maxZoom: 21, updateWhenZooming: false, keepBuffer: 3, attribution: '© OpenStreetMap', url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png` })];
-layers[S.layer ? 1 : 0].addTo(map);
-map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; saveS(); labels(); });
+/* Google satellite uses Google's official Map Tiles API with the owner's own key. Its pictures are never stored for offline use. */
+const GT = 'https://tile.googleapis.com/'; let gs = ls.get('gsession', null), gErr = '', gCopy = '', gWait = 0;
+layers.push(new Tiles({ top: 21, maxZoom: 21, updateWhenZooming: false, keepBuffer: 1, url: (z, x, y) => `${GT}v1/2dtiles/${z}/${x}/${y}?session=${encodeURIComponent(gs?.s || '')}&key=${encodeURIComponent(S.gkey)}` }));
+async function gSession(key) {
+  if (gs && gs.k === key && gs.e > Date.now() + 36e5) return gs;
+  const r = await fetch(GT + 'v1/createSession?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapType: 'satellite', language: 'en-US', region: 'KH' }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.session) throw new Error(j.error?.message || 'HTTP ' + r.status);
+  gs = { k: key, s: j.session, e: +j.expiry * 1000 }; ls.set('gsession', gs); return gs;
+}
+const gMark = L.control({ position: 'bottomleft' }); gMark.onAdd = () => { const e = L.DomUtil.create('div', 'gm'); e.textContent = 'Google Maps'; return e; };
+let base = -1;
+function show(n) {
+  if (base === n) return; if (base >= 0) map.removeLayer(layers[base]); if (base === 2) { gMark.remove(); credit(''); for (const k of [...pics.keys()]) if (k.startsWith(GT)) pics.delete(k); }
+  base = n; layers[n].addTo(map); if (n === 2) { gMark.addTo(map); gInfo(); } if (D) paint();
+}
+function credit(c) { if (gCopy) map.attributionControl.removeAttribution(esc(gCopy)); gCopy = c; if (c) map.attributionControl.addAttribution(esc(c)); }
+function gInfo() { // the picture credit Google asks to be shown for the area on screen
+  clearTimeout(gWait); gWait = setTimeout(async () => { if (base !== 2 || !gs) return; const b = map.getBounds(), q = { session: gs.s, key: S.gkey, zoom: Math.round(map.getZoom()), north: Math.min(89, b.getNorth()), south: Math.max(-89, b.getSouth()), east: Math.min(179.9, b.getEast()), west: Math.max(-179.9, b.getWest()) };
+    try { const r = await fetch(GT + 'tile/v1/viewport?' + new URLSearchParams(q)), j = await r.json(); if (r.ok && base === 2) credit(String(j.copyright || '')); } catch {} }, 700);
+}
+async function pick(n, quiet) { // choose a base map; Google falls back to the free one when it cannot be used
+  if (n === 2) {
+    if (!S.gkey) return keySheet();
+    if (navigator.onLine === false) { show(0); if (!quiet) toast(t('gOff')); return; }
+    try { await gSession(S.gkey); gErr = ''; } catch (e) { gErr = e instanceof TypeError ? t('gOff') : e.message; if (base < 0) show(0); if (!quiet) keySheet(); return; }
+  }
+  S.layer = n; saveS(); show(n);
+}
+function layerSheet() { sheet(`<h1>${t('bmap')}</h1>` + [[0, 'Esri ' + t('sat')], [2, 'Google ' + t('sat')], [1, 'OpenStreetMap']].map(([n, l]) => `<div class="row" style="margin-top:7px"><button class="bt ${n === base ? 'y' : ''}" data-a="pick" data-id="${n}">${n === base ? ic('ok') : ''}${l}</button>${n === 2 && S.gkey ? `<button class="bt" style="flex:0 0 46px" data-a="gset" aria-label="${t('gkey')}">${ic('set')}</button>` : ''}</div>`).join('')); }
+function keySheet() { sheet(`<h1>Google ${t('sat')}</h1>${gErr ? `<div class="warn">${esc(gErr)}</div>` : ''}<label>${t('gkey')}<input id="g-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.gkey)}"></label><div class="row act">${S.gkey ? btn('gdel', 'del', 'del', 'r') + btn('gshare', 'gshare', 'send') : ''}${btn('gsave', 'save', 'ok', 'p')}</div>`); }
+
+map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; saveS(); labels(); if (base === 2) gInfo(); });
 // Mouse wheel and laptop trackpad: glide to the zoom level instead of jumping one level at a time.
 { let goal = 0, at = null, raf = 0, last = 0;
   const glide = () => {
@@ -132,7 +162,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 let D = null; // {id, pts, rec, gps, hist}
 const keepDraft = () => ls.set('draft', D && D.pts.length ? { id: D.id, pts: D.pts, gps: D.gps } : null);
 function startDraw(d) { D = Object.assign({ id: null, pts: [], rec: false, gps: false, hist: [] }, d); closeSheet(); tab('map'); drawFields(); paint(); if (!D.id) { follow = !D.pts.length; gpsOn(); if (me && follow) map.setView(me.p, Math.max(18, map.getZoom())); } }
-function endDraw() { D = null; stay(false); keepDraft(); gD.clearLayers(); $('#draw').hidden = $('#read').hidden = true; $('#nav').hidden = $('#new').hidden = $('#tools').hidden = false; drawFields(); }
+function endDraw() { D = null; stay(false); keepDraft(); gD.clearLayers(); document.body.style.setProperty('--lift', '0px'); $('#tools').style.bottom = ''; if (S.layer === 2) pick(2, 1); $('#draw').hidden = $('#read').hidden = true; $('#nav').hidden = $('#new').hidden = $('#tools').hidden = false; drawFields(); }
 const change = f => { D.hist.push(D.pts.slice()); if (D.hist.length > 60) D.hist.shift(); f(); keepDraft(); paint(); };
 function step() {
   const l = D.pts[D.pts.length - 1]; if (me.acc > 15) return;
@@ -142,9 +172,9 @@ function paint() {
   gD.clearLayers(); const p = D.pts, a = Geo.area(p);
   if (p.length > 1) L.polygon(p, { color: '#f4b81c', weight: 3, fillOpacity: p.length > 2 ? .25 : 0, interactive: false }).addTo(gD);
   if (!D.rec && p.length < 250) p.forEach((q, i) => {
-    const h = (at, cls, sz, begin) => { let base; L.marker(at, { draggable: true, icon: L.divIcon({ className: cls, iconSize: [sz, sz] }) })
+    const h = (at, cls, sz, begin) => { let base; L.marker(at, { draggable: base !== 2, interactive: base !== 2, icon: L.divIcon({ className: cls, iconSize: [sz, sz] }) })
       .on('dragstart', () => { D.hist.push(p.slice()); begin(); }).on('drag', e => { p[base ?? (cls === 'vx' ? i : i + 1)] = [+e.latlng.lat.toFixed(7), +e.latlng.lng.toFixed(7)]; readout(); }).on('dragend', () => { keepDraft(); paint(); }).addTo(gD); };
-    if (p.length > 1 && p.length < 60 && (i < p.length - 1 || p.length > 2)) { const n = p[(i + 1) % p.length]; h([(q[0] + n[0]) / 2, (q[1] + n[1]) / 2], 'md', 13, () => p.splice(i + 1, 0, q)); }
+    if (base !== 2 && p.length > 1 && p.length < 60 && (i < p.length - 1 || p.length > 2)) { const n = p[(i + 1) % p.length]; h([(q[0] + n[0]) / 2, (q[1] + n[1]) / 2], 'md', 13, () => p.splice(i + 1, 0, q)); }
     h(q, 'vx', 18, () => {});
   });
   readout();
@@ -152,10 +182,10 @@ function paint() {
   const b = (k, i, cls = '', dis = '') => `<button class="bt ${cls}" data-a="${k}" ${dis}>${ic(i)}${t({ dpt: 'gpsPt', drec: D.rec ? 'stop' : 'track', dundo: 'undo', dcancel: 'cancel', ddone: 'done' }[k])}</button>`;
   el.innerHTML = `<div class="mut" style="text-align:center;margin-bottom:5px">${t(D.rec ? 'recHint' : 'tapHint')}</div><div class="dr">${D.rec ? '' : b('dpt', 'pin', 'y')}${b('drec', D.rec ? 'stop' : 'rec', D.rec ? 'rec' : 'y')}</div>
    ${D.rec ? '' : `<div class="dr">${b('dcancel', 'x')}${b('dundo', 'undo', '', D.hist.length ? '' : 'disabled')}${b('ddone', 'ok', 'p', p.length > 2 ? '' : 'disabled')}</div>`}`;
-  $('#tools').style.bottom = el.offsetHeight + 14 + 'px';
+  $('#tools').style.bottom = el.offsetHeight + 14 + 'px'; document.body.style.setProperty('--lift', Math.max(0, el.offsetHeight - $('#map').getBoundingClientRect().top - innerHeight + $('#map').offsetHeight) + 'px');
 }
 function readout() { $('#read').hidden = false; $('#rA').textContent = fA(Geo.area(D.pts)); $('#rB').textContent = (S.unit === 'm2' ? '' : nf(Geo.area(D.pts), 0) + ' m²   ') + t('perim') + ' ' + nf(Geo.perimeter(D.pts, D.pts.length < 3), 0) + ' ' + t('m'); }
-map.on('click', e => { if (D && !D.rec) change(() => D.pts.push([+e.latlng.lat.toFixed(7), +e.latlng.lng.toFixed(7)])); });
+map.on('click', e => { if (D && !D.rec && base === 2) { show(0); return toast(t('gTap')); } if (D && !D.rec) change(() => D.pts.push([+e.latlng.lat.toFixed(7), +e.latlng.lng.toFixed(7)])); });
 
 /* ---------- sheets ---------- */
 function sheet(html) { $('#sheet').innerHTML = `<button class="x" data-a="close" aria-label="${t('close')}">${ic('x')}</button>` + html; $('#sheet').hidden = $('#shade').hidden = false; $('#sheet').scrollTop = 0; }
@@ -329,13 +359,15 @@ async function sync() {
     } cErr = '';
   } catch (e) { cErr = e instanceof TypeError ? t('cWait') : String(e.message).slice(0, 60); } finally { busy = false; nav(); if (cur === 'set' && !/^s-/.test(document.activeElement?.id)) render(); }
 }
-addEventListener('online', sync); setInterval(() => { if (pending()) sync(); }, 60000);
+addEventListener('online', () => { sync(); if (S.layer === 2 && !D) pick(2, 1); }); setInterval(() => { if (pending()) sync(); }, 60000);
 
 /* ---------- actions ---------- */
 async function remove(ids) { const old = ids.map(i => recs.get(i)); await put(old.map(r => touch({ ...r, deleted: 1 }))); closeSheet(); render(); sync(); toast(t('deleted'), t('undo'), async () => { await put(old.map(r => touch({ ...recs.get(r.id), deleted: 0 }))); render(); sync(); }); }
 const go = {
   tab: id => tab(id), close: () => closeSheet(), zin: () => map.zoomIn(), zout: () => map.zoomOut(),
-  fold() { S.fold = !S.fold; saveS(); chrome(); }, layer() { map.removeLayer(layers[S.layer]); S.layer = S.layer ? 0 : 1; layers[S.layer].addTo(map); saveS(); },
+  fold() { S.fold = !S.fold; saveS(); chrome(); }, layer: () => layerSheet(), pick(n) { closeSheet(); pick(+n); }, gset: () => keySheet(), gdel() { S.gkey = ''; gs = null; gErr = ''; ls.set('gsession', null); if (S.layer === 2) S.layer = 0; saveS(); show(S.layer); closeSheet(); },
+  gsave() { const k = $('#g-key').value.trim(); if (!/^[\w.-]{20,120}$/.test(k)) { gErr = t('gBad'); return keySheet(); } S.gkey = k; gs = null; saveS(); closeSheet(); pick(2); },
+  async gshare() { const u = location.origin + location.pathname + '#gkey=' + S.gkey; try { if (navigator.share) await navigator.share({ url: u }); else { await navigator.clipboard.writeText(u); toast(t('copied')); } } catch {} },
   locate() { follow = true; if (me) map.setView(me.p, Math.max(18, map.getZoom())); else { $('#loc').className = 'on'; gpsOn(); } },
   new: () => startDraw({}),
   dpt() { if (!me) { gpsOn(); return toast(t('gpsW')); } if (me.acc > 15 || Date.now() - me.at > 15000) return toast(t('gpsPoor')); change(() => { D.pts.push(me.p.map(v => +v.toFixed(7))); D.gps = true; }); map.panTo(me.p); navigator.vibrate?.(40); },
@@ -361,6 +393,8 @@ function chrome() { document.documentElement.lang = S.lang ? 'en' : 'km'; docume
   nav(); drawFields();
   if (!S.view && fields().length) map.fitBounds(fields().flatMap(f => f.pts), { maxZoom: 17 });
   const d = ls.get('draft', null); if (d && d.pts?.length) { startDraw(d); map.setView(d.pts[d.pts.length - 1], 18); toast(t('draftB')); }
+  const gk = location.hash.match(/^#gkey=([\w.-]{20,120})$/); if (gk) { S.gkey = gk[1]; S.layer = 2; saveS(); }
+  if (S.layer === 2) pick(2, !gk); else show(S.layer ? 1 : 0);
   const c = link(location.hash); if (location.hash) history.replaceState(null, '', location.pathname);
   if (c && c.k !== S.cloud?.k) { go.c = c; sheet(`<h1>${t('cloud')}</h1><p>${t('cAsk')} Google Sheet?</p><div class="row act">${btn('close', 'cancel', 'x')}${btn('yes', 'conn', 'ok', 'p')}</div>`); } else sync();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') { const old = navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (old && !D && $('#sheet').hidden) location.reload(); }); navigator.serviceWorker.register('sw.js').catch(() => {}); }
