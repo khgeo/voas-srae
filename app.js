@@ -56,24 +56,47 @@ const nm = f => f.name || t('noName');
 const sums = (list, f) => { const o = { KHR: 0, USD: 0 }; list.forEach(j => o[j.cur] += f(j)); return Object.keys(o).filter(c => o[c]).map(c => cash(o[c], c)).join('<br>') || '0'; };
 
 /* ---------- map ---------- */
-const map = L.map('map', { zoomControl: false, maxZoom: 21, attributionControl: true }).setView(S.view ? S.view.slice(0, 2) : [12.3, 104.9], S.view ? S.view[2] : 7);
+const map = L.map('map', { zoomControl: false, maxZoom: 21, minZoom: 5, zoomSnap: 0, scrollWheelZoom: false, renderer: L.svg({ padding: .6 }), attributionControl: true }).setView(S.view ? S.view.slice(0, 2) : [12.3, 104.9], S.view ? S.view[2] : 7);
 map.attributionControl.setPrefix(false);
-// Satellite photos stop at different zooms in the countryside; when one is missing, enlarge its parent instead of showing grey.
+// Each tile is a small canvas. It is filled at once from a wider picture already in memory, then sharpened when its own arrives,
+// so zooming never shows empty squares. Where the countryside has no closer photo, the wider one simply stays.
+const pics = new Map(), missing = new Set();
+const pic = u => { const m = pics.get(u); if (m) { pics.delete(u); pics.set(u, m); } return m; };
 const Tiles = L.GridLayer.extend({
   createTile(c, done) {
-    const el = L.DomUtil.create('div', 'tl'); let up = Math.max(0, c.z - this.options.top);
-    const go = () => {
-      const k = 2 ** up, im = new Image(); im.crossOrigin = 'anonymous';
-      const u = this.options.url(c.z - up, Math.floor(c.x / k), Math.floor(c.y / k));
-      im.onload = () => { el.style.cssText += `;background-image:url("${u}");background-size:${256 * k}px;background-position:${-256 * (c.x % k)}px ${-256 * (c.y % k)}px`; done(null, el); };
-      im.onerror = () => { if (navigator.onLine === false ? up < 5 : up < 4) { up++; go(); } else done(1, el); }; im.src = u;
-    }; go(); return el;
+    const el = L.DomUtil.create('canvas', 'tl'), g = el.getContext('2d'), n = 2 ** c.z, X = ((c.x % n) + n) % n; el.width = el.height = 256;
+    const url = up => this.options.url(c.z - up, Math.floor(X / 2 ** up), Math.floor(c.y / 2 ** up));
+    const draw = (im, up) => { const k = 2 ** up, w = 256 / k; g.drawImage(im, (X % k) * w, (c.y % k) * w, w, w, 0, 0, 256, 256); };
+    let told = false; const tell = () => { if (!told) { told = true; done(null, el); } };
+    const from = Math.max(0, c.z - this.options.top);
+    let up = from; while (up < from + 7 && up < c.z && !pic(url(up))) up++;
+    const have = pic(url(up)); if (have) { draw(have, up); requestAnimationFrame(tell); if (up === from) return el; }
+    const stop = have ? up : Math.min(c.z, from + 5);
+    const load = k => {
+      if (k > stop || (have && k === stop)) return tell(); const u = url(k); if (missing.has(u)) return load(k + 1);
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u;
+      im.decode().then(() => { pics.set(u, im); if (pics.size > 400) pics.delete(pics.keys().next().value); draw(im, k); tell(); }, () => { if (navigator.onLine !== false) missing.add(u); load(k + 1); });
+    }; load(from); return el;
   }
 });
-const layers = [new Tiles({ top: 19, maxZoom: 21, attribution: 'Esri, Maxar, Earthstar Geographics', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?blankTile=false` }),
-  new Tiles({ top: 19, maxZoom: 21, attribution: '© OpenStreetMap', url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png` })];
+const layers = [new Tiles({ top: 19, maxZoom: 21, updateWhenZooming: false, keepBuffer: 3, attribution: 'Esri, Maxar, Earthstar Geographics', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?blankTile=false` }),
+  new Tiles({ top: 19, maxZoom: 21, updateWhenZooming: false, keepBuffer: 3, attribution: '© OpenStreetMap', url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png` })];
 layers[S.layer ? 1 : 0].addTo(map);
 map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; saveS(); labels(); });
+// Mouse wheel and laptop trackpad: glide to the zoom level instead of jumping one level at a time.
+{ let goal = 0, at = null, raf = 0, last = 0;
+  const glide = () => {
+    const z = map.getZoom(), d = goal - z, end = Math.abs(d) < .004, nz = end ? goal : z + d * .22, half = map.getSize().divideBy(2);
+    map._move(map.unproject(map.project(at.ll, nz).subtract(at.p.subtract(half)), nz), nz, { pinch: true, round: false });
+    if (end && performance.now() - last > 120) { raf = 0; map._moveEnd(true); } else raf = requestAnimationFrame(glide);
+  };
+  map.getContainer().addEventListener('wheel', e => {
+    e.preventDefault(); last = performance.now(); const px = e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 400 : 1);
+    if (!raf) { map._stop(); goal = map.getZoom(); }
+    goal = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), goal - Math.max(-1, Math.min(1, px * (e.ctrlKey ? .012 : .004)))));
+    const p = map.mouseEventToContainerPoint(e); at = { p, ll: map.containerPointToLatLng(p) };
+    if (!raf) { map._moveStart(true, false); raf = requestAnimationFrame(glide); }
+  }, { passive: false }); }
 const gF = L.layerGroup().addTo(map), gL = L.layerGroup().addTo(map), gD = L.layerGroup().addTo(map), gM = L.layerGroup().addTo(map);
 const colour = f => { const j = jobsOf(f.id); return j.some(x => owes(x) > 0) ? '#ff6a2b' : j.length ? '#5fe08a' : '#ffffff'; };
 function drawFields() {
@@ -340,5 +363,5 @@ function chrome() { document.documentElement.lang = S.lang ? 'en' : 'km'; docume
   const d = ls.get('draft', null); if (d && d.pts?.length) { startDraw(d); map.setView(d.pts[d.pts.length - 1], 18); toast(t('draftB')); }
   const c = link(location.hash); if (location.hash) history.replaceState(null, '', location.pathname);
   if (c && c.k !== S.cloud?.k) { go.c = c; sheet(`<h1>${t('cloud')}</h1><p>${t('cAsk')} Google Sheet?</p><div class="row act">${btn('close', 'cancel', 'x')}${btn('yes', 'conn', 'ok', 'p')}</div>`); } else sync();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') { const old = navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (old && !D && $('#sheet').hidden) location.reload(); }); navigator.serviceWorker.register('sw.js').catch(() => {}); }
 })();
