@@ -1,5 +1,5 @@
 // Keeps the app and the map pictures already seen on the phone, so it opens with no signal.
-const V = 'app-5', TILES = 'tiles-1', MAX = 3000;
+const V = 'app-6', TILES = 'tiles-1', MAX = 3000;
 const APP = ['./', 'index.html', 'app.css', 'geo.js', 'lang.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/kp-khmer-400.woff2', 'lib/kp-khmer-600.woff2', 'lib/kp-latin-400.woff2', 'lib/kp-latin-600.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(APP.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('app-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));

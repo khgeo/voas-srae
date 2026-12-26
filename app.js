@@ -109,10 +109,7 @@ async function pick(n, quiet) { // choose a base map; Google falls back to the f
   }
   S.layer = n; saveS(); show(n);
 }
-// Google Maps itself, in satellite view, through Google's public link (no key needed)
-const gLink = (c, z) => `https://www.google.com/maps/@?api=1&map_action=map&center=${c[0].toFixed(6)}%2C${c[1].toFixed(6)}&zoom=${Math.max(3, Math.min(20, Math.round(z)))}&basemap=satellite`;
-const gOpen = (c, z) => `<a class="bt" target="_blank" rel="noopener" href="${gLink(c, z)}">${ic('send')}Google ${t('sat')}</a>`;
-function layerSheet() { const mc = map.getCenter(); sheet(`<h1>${t('bmap')}</h1>` + [[0, 'Esri ' + t('sat')], [2, 'Google ' + t('sat')], [1, 'OpenStreetMap']].map(([n, l]) => `<div class="row" style="margin-top:7px">${n === 2 && !S.gkey ? gOpen([mc.lat, mc.lng], map.getZoom()) : `<button class="bt ${n === base ? 'y' : ''}" data-a="pick" data-id="${n}">${n === base ? ic('ok') : ''}${l}</button>`}${n === 2 ? `<button class="bt" style="flex:0 0 46px" data-a="gset" aria-label="${t('gkey')}">${ic('set')}</button>` : ''}</div>`).join('')); }
+function layerSheet() { sheet(`<h1>${t('bmap')}</h1>` + [[0, 'Esri ' + t('sat')], [2, 'Google ' + t('sat')], [1, 'OpenStreetMap']].map(([n, l]) => `<div class="row" style="margin-top:7px"><button class="bt ${n === base ? 'y' : ''}" data-a="pick" data-id="${n}">${n === base ? ic('ok') : ''}${l}</button>${n === 2 && S.gkey ? `<button class="bt" style="flex:0 0 46px" data-a="gset" aria-label="${t('gkey')}">${ic('set')}</button>` : ''}</div>`).join('')); }
 function keySheet() { sheet(`<h1>Google ${t('sat')}</h1>${gErr ? `<div class="warn">${esc(gErr)}</div>` : ''}<label>${t('gkey')}<input id="g-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.gkey)}"></label><div class="row act">${S.gkey ? btn('gdel', 'del', 'del', 'r') + btn('gshare', 'gshare', 'send') : ''}${btn('gsave', 'save', 'ok', 'p')}</div>`); }
 
 map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; saveS(); labels(); if (base === 2) gInfo(); }); map.on('zoomend', () => { if (D && !D.rec && $('#loupe').hidden) paint(); }); map.on('moveend', () => { if (D && !D.rec && $('#loupe').hidden) marks(); });
@@ -282,7 +279,7 @@ const jobRow = (j, who) => `<button class="it" data-a="job" data-id="${j.id}"><d
 function fieldSheet(id) {
   const f = recs.get(id); if (!f || f.deleted) return; const a = fArea(f), c = Geo.center(f.pts), js = jobsOf(id), tel = f.phone.replace(/[^\d+]/g, '');
   sheet(`<h1>${esc(nm(f))}</h1><div class="big">${fA(a)}</div><div class="mut">${S.unit === 'm2' ? '' : nf(a, 0) + ' m², '}${t('perim')} ${nf(Geo.perimeter(f.pts), 0)} ${t('m')}${f.place ? '<br>' + esc(f.place) : ''}</div>
-  <div class="row wrap act">${btn('fjob', 'newJob', 'plus', 'y', id)}${btn('fsee', 'see', 'map', '', id)}<a class="bt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${c[0].toFixed(6)},${c[1].toFixed(6)}">${ic('loc')}${t('go')}</a>${gOpen(c, 19)}${tel ? `<a class="bt" href="tel:${esc(tel)}">${t('call')} ${esc(f.phone)}</a>` : ''}</div>
+  <div class="row wrap act">${btn('fjob', 'newJob', 'plus', 'y', id)}${btn('fsee', 'see', 'map', '', id)}<a class="bt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${c[0].toFixed(6)},${c[1].toFixed(6)}">${ic('loc')}${t('go')}</a>${tel ? `<a class="bt" href="tel:${esc(tel)}">${t('call')} ${esc(f.phone)}</a>` : ''}</div>
   ${js.length ? `<h2>${t('jobs')}</h2>` + js.map(j => jobRow(j)).join('') : ''}
   <div class="row wrap act">${btn('fshape', 'editShape', 'edit', '', id)}${btn('finfo', 'editInfo', 'edit', '', id)}${btn('fdel', 'del', 'del', 'r', id)}</div>`);
 }

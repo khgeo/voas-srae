@@ -23,11 +23,11 @@ The `harvests` tab is a readable table. It is rebuilt at each backup, so make ch
 
 ## Google satellite map (optional)
 
-Without a key, Google satellite opens the same spot in Google Maps. To show it inside the app, use Google's official Map Tiles API with your own key.
+The app uses Google's official Map Tiles API, which needs your own key.
 
 1. In Google Cloud Console, choose a project with billing, and enable **Map Tiles API**.
 2. Credentials, Create credentials, API key. Under Application restrictions choose Websites and add `https://khgeo.github.io/*`. Under API restrictions choose Map Tiles API only.
 3. Under the API's Quotas, lower the 2D tiles limit to 3,000 a day. That keeps a month below the 100,000 free tiles.
-4. In the app: map layers button, the gear beside Google satellite, paste the key. The same gear can send the setup link to another phone.
+4. In the app: map layers button, Google satellite, paste the key. The gear beside it can then send the setup link to another phone.
 
 Never put the key in this repository. Google does not allow its pictures to be saved for offline use or traced into new map data, so corners are tapped on the Esri picture. GPS measuring works on either map.
