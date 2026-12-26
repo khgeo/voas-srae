@@ -70,5 +70,19 @@
     return n ? h / n : 0;
   }
   function center(pts) { const b = box(pts); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; }
-  root.Geo = { project, area, dist, perimeter, cutArea, simplify, crosses, inside, box, overlap, center };
+  // Best place for a label: the inside point furthest from the edges.
+  const spots = new WeakMap();
+  function spot(pts) {
+    const key = pts.join(), was = spots.get(pts); if (was && was.key === key) return was.at;
+    const b = box(pts), q = project(pts), G = 14; let best = -1, at = center(pts);
+    if (b[3] <= b[1]) return at;
+    for (let i = 1; i < G; i++) for (let j = 1; j < G; j++) {
+      const p = [b[0] + (b[2] - b[0]) * i / G, b[1] + (b[3] - b[1]) * j / G]; if (!inside(p, pts)) continue;
+      const la = pts.reduce((s, x) => s + x[0], 0) / pts.length, m = project([p], [la, pts[0][1]])[0]; let d = Infinity;
+      for (let n = 0, l = q.length - 1; n < q.length; l = n++) { const dx = q[n][0] - q[l][0], dy = q[n][1] - q[l][1], L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((m[0] - q[l][0]) * dx + (m[1] - q[l][1]) * dy) / L)) : 0; d = Math.min(d, Math.hypot(m[0] - q[l][0] - u * dx, m[1] - q[l][1] - u * dy)); }
+      if (d > best) { best = d; at = p; }
+    }
+    spots.set(pts, { key, at }); return at;
+  }
+  root.Geo = { spot, project, area, dist, perimeter, cutArea, simplify, crosses, inside, box, overlap, center };
 })(typeof module === 'object' ? module.exports : window);

@@ -27,4 +27,5 @@ const T = {
  failS:['រក្សាទុកមិនបាន ទូរស័ព្ទអាចពេញ','Could not save. The phone may be full.'],m:['ម៉ែត្រ','m'],ha:['ហិកតា','ha'],are:['អារ','are'],m2:['ម៉ែត្រការ៉េ','m²'],rai:['រ៉ៃ','rai'],corners:['ជ្រុង','corners'],close:['បិទ','Close'],discard:['បោះបង់ការវាស់នេះ?','Discard this measurement?'],keep:['វាស់បន្ត','Keep measuring'],
  bmap:['ផែនទីមូលដ្ឋាន','Base map'],sat:['ផ្កាយរណប','satellite'],gkey:['សោ Google Map Tiles API','Google Map Tiles API key'],gshare:['ផ្ញើទៅទូរស័ព្ទផ្សេង','Send to another phone'],copied:['បានចម្លងតំណភ្ជាប់','Link copied'],
  gBad:['សោនេះមិនត្រឹមត្រូវ','That key does not look right'],gOff:['ផែនទី Google ត្រូវការអ៊ីនធឺណិត','Google map needs internet'],gTap:['ដៅជ្រុងលើរូបភាព Esri នេះ','Tap the corners on this Esri picture'],
+ zoomC:['ពង្រីកជ្រុង','Zoom to corner'],whole:['មើលទាំងមូល','See whole field'],prevC:['ជ្រុងមុន','Previous corner'],nextC:['ជ្រុងបន្ទាប់','Next corner'],editHint:['ចុចជ្រុងដើម្បីពង្រីក ឬអូសដើម្បីកែ','Tap a corner to zoom in, or drag it'],
 };
